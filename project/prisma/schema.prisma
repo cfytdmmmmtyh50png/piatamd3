@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String?
+  email         String?  @unique
+  phone         String?  @unique
+  passwordHash  String?
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  listings      Listing[]
+  favorites     Favorite[]
+  sentMessages  Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  conversations Conversation[] @relation("UserConversations")
+  reports       Report[]
+  reviewsGiven  Review[] @relation("ReviewsGiven")
+  reviewsReceived Review[] @relation("ReviewsReceived")
+  roles         Role[]
+}
+
+model Role {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+  name   String // "admin", "moderator"
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  parent   Category? @relation("CategoryToParent", fields: [parentId], references: [id])
+  parentId String?
+  children Category[] @relation("CategoryToParent")
+  listings Listing[]
+}
+
+model Location {
+  id      String   @id @default(cuid())
+  country String
+  region  String?  // raion
+  city    String?
+  district String? // e.g., Chisinau sectors
+  lat     Float?
+  lng     Float?
+  listings Listing[]
+}
+
+model Listing {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  price       Int
+  currency    String   @default("MDL")
+  condition   String?  // new/used
+  views       Int      @default(0)
+  isActive    Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  category    Category @relation(fields: [categoryId], references: [id])
+  categoryId  String
+  location    Location @relation(fields: [locationId], references: [id])
+  locationId  String
+  images      Image[]
+  attributes  Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  favorites   Favorite[]
+  reports     Report[]
+  promotions  Promotion[]
+}
+
+model Image {
+  id        String  @id @default(cuid())
+  url       String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  listingId String
+  order     Int     @default(0)
+}
+
+model Favorite {
+  id        String  @id @default(cuid())
+  user      User    @relation(fields: [userId], references: [id])
+  userId    String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  listingId String
+
+  @@unique([userId, listingId])
+}
+
+model Conversation {
+  id        String @id @default(cuid())
+  buyer     User   @relation("UserConversations", fields: [buyerId], references: [id])
+  buyerId   String
+  seller    User   @relation("UserConversations", fields: [sellerId], references: [id])
+  sellerId  String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  listingId String
+  messages  Message[]
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([buyerId, sellerId, listingId])
+}
+
+model Message {
+  id             String @id @default(cuid())
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  conversationId String
+  from           User   @relation("SentMessages", fields: [fromId], references: [id])
+  fromId         String
+  to             User   @relation("ReceivedMessages", fields: [toId], references: [id])
+  toId           String
+  body           String
+  createdAt      DateTime @default(now())
+  readAt         DateTime?
+}
+
+model Report {
+  id        String  @id @default(cuid())
+  reason    String
+  details   String?
+  user      User    @relation(fields: [userId], references: [id])
+  userId    String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  listingId String
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String  @id @default(cuid())
+  from      User    @relation("ReviewsGiven", fields: [fromId], references: [id])
+  fromId    String
+  to        User    @relation("ReviewsReceived", fields: [toId], references: [id])
+  toId      String
+  rating    Int
+  text      String?
+  createdAt DateTime @default(now())
+
+  @@unique([fromId, toId])
+}
+
+model Promotion {
+  id        String  @id @default(cuid())
+  listing   Listing @relation(fields: [listingId], references: [id])
+  listingId String
+  type      String  // "highlight", "top", "urgent"
+  startsAt  DateTime @default(now())
+  endsAt    DateTime
+  amountMDL Int
+}
